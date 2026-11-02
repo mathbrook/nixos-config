@@ -89,6 +89,9 @@
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  # /boot is only ~500M and every generation keeps a kernel + initrd there.
+  # Without a cap, a run of rebuilds fills it and the *next* rebuild fails.
+  boot.loader.systemd-boot.configurationLimit = 10;
 
   networking.hostName = "matty-framework"; # Define your hostname.
 

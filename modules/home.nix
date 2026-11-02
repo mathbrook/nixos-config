@@ -16,6 +16,7 @@
     ./media.nix
     ./wayland.nix
     ./shell.nix
+    ./maintenance.nix
   ];
 
   home = {

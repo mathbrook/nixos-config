@@ -117,7 +117,14 @@
     dates = lib.mkDefault "weekly";
     options = lib.mkDefault "--delete-older-than 7d";
   };
+
+  # Dedup identical files in the store. auto-optimise-store handles paths as
+  # they're written; the timer catches anything added before it was enabled.
   nix.settings.auto-optimise-store = true;
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
+  };
   nix.settings.trusted-users = [
     "matty"
     "nixos"
