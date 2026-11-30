@@ -17,6 +17,7 @@
     ./wayland.nix
     ./shell.nix
     ./maintenance.nix
+    ./nix-index.nix
   ];
 
   home = {

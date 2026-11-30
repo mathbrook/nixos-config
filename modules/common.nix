@@ -133,6 +133,11 @@
   ];
   nix.channel.enable = false; # remove nix-channel related tools & configs, we use flakes instead.
 
+  # Run unpatched, dynamically linked binaries (downloaded tools, pip wheels and
+  # npm packages with native code) by providing a loader at /lib64 and a
+  # default set of common libraries.
+  programs.nix-ld.enable = true;
+
   environment.systemPackages = with pkgs; [
     #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wget # Get things

@@ -124,7 +124,6 @@
         "kubectl"
         "history"
         "colored-man-pages"
-        "command-not-found"
       ];
     };
   };
