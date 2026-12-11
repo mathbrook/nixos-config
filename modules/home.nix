@@ -18,6 +18,7 @@
     ./shell.nix
     ./maintenance.nix
     ./nix-index.nix
+    ./oxos-status.nix
   ];
 
   home = {
