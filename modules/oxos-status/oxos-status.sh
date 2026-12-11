@@ -14,6 +14,11 @@ repo="${OXOS_STATUS_REPO:-$HOME/dev/mcx-monorepo}"
 out_dir="${XDG_STATE_HOME:-$HOME/.local/state}/oxos-status"
 prompt_file="${OXOS_STATUS_PROMPT:?OXOS_STATUS_PROMPT not set}"
 me="$(gh api user --jq .login 2>/dev/null || echo mathbrook)"
+# How far back the team sections look, and how many items each may list.
+# Override per run: OXOS_STATUS_TEAM_DAYS=7 oxos-status force
+team_days="${OXOS_STATUS_TEAM_DAYS:-3}"
+team_max="${OXOS_STATUS_TEAM_MAX:-40}"
+team_since="$(date -d "$team_days days ago" --iso-8601=seconds)"
 
 today="$(date +%F)"
 report="$out_dir/$today.md"
@@ -97,7 +102,7 @@ collect() (
   echo "## My open PRs"
   gh pr list --author "@me" --state open --limit 50 \
     --json number,title,headRefName,baseRefName,isDraft,reviewDecision,mergeable,statusCheckRollup,updatedAt,reviewRequests \
-    | jq -r ".[] | \"#\(.number) \(.headRefName) -> \(.baseRefName) | draft=\(.isDraft) | review=\(.reviewDecision // \"none\") | mergeable=\(.mergeable) | reviewers requested: \([.reviewRequests[]? | .login // .name] | join(\",\")) | updated \(.updatedAt[:10]) | checks: \($checks_jq) | \(.title)\""
+    | jq -r ".[] | \"#\(.number) \(.headRefName) -> \(.baseRefName) | draft=\(.isDraft) | review=\(if (.reviewDecision // \"\") == \"\" then \"none\" else .reviewDecision end) | mergeable=\(.mergeable) | reviewers requested: \([.reviewRequests[]? | .login // .name] | join(\",\")) | updated \(.updatedAt[:10]) | checks: \($checks_jq) | \(.title)\""
   echo
 
   echo "## Comments and reviews by others on my open PRs since $since"
@@ -126,11 +131,34 @@ collect() (
     | jq -r --arg s "$since" '.[] | select(.closedAt > $s) | "#\(.number) \(.state) into \(.baseRefName) \(.closedAt[:10]) | \(.title)"'
   echo
 
-  echo "## Others' open PRs touching mc2-firmware or mc3-firmware (updated since $since)"
-  gh pr list --state open --limit 100 --json number,title,author,updatedAt,files \
-    | jq -r --arg s "$since" --arg me "$me" '.[] | select(.updatedAt > $s and .author.login != $me)
-        | select([.files[]?.path] | any(test("^(mc2|mc3)-firmware/")))
-        | "#\(.number) by \(.author.login) | updated \(.updatedAt[:10]) | \(.title)"'
+  echo "## Team: others' open PRs updated in the last $team_days days (max $team_max, newest first)"
+  echo "areas = top-level dirs touched; FW = touches mc2-firmware/mc3-firmware"
+  gh pr list --state open --limit 200 \
+    --json number,title,author,updatedAt,createdAt,isDraft,reviewDecision,baseRefName,headRefName,files,statusCheckRollup \
+    | jq -r --arg s "$team_since" --arg me "$me" --argjson max "$team_max" "
+        [.[] | select(.updatedAt > \$s and .author.login != \$me)] | sort_by(.updatedAt) | reverse | .[:\$max] | .[]
+        | ([.files[]?.path | split(\"/\")[0]] | unique) as \$areas
+        | \"#\(.number) by \(.author.login) | \(.headRefName) -> \(.baseRefName) | draft=\(.isDraft) | review=\(if (.reviewDecision // \"\") == \"\" then \"none\" else .reviewDecision end) | opened \(.createdAt[:10]) updated \(.updatedAt[:10]) | checks: \($checks_jq) | areas: \(\$areas | join(\",\"))\(if any(\$areas[]; test(\"^(mc2|mc3)-firmware\$\")) then \" | FW\" else \"\" end) | \(.title)\""
+  echo
+
+  echo "## Team: others' PRs merged in the last $team_days days (max $team_max)"
+  gh pr list --state merged --limit 100 --json number,title,author,mergedAt,baseRefName \
+    | jq -r --arg s "$team_since" --arg me "$me" --argjson max "$team_max" '
+        [.[] | select(.mergedAt > $s and .author.login != $me)] | .[:$max] | .[]
+        | "#\(.number) by \(.author.login) into \(.baseRefName) \(.mergedAt[:10]) | \(.title)"'
+  echo
+
+  echo "## Team: others' remote branches with commits in the last $team_days days and no open PR (max $team_max)"
+  local pr_heads my_email
+  pr_heads="$(gh pr list --state open --limit 200 --json headRefName --jq '.[].headRefName')"
+  my_email="$(git config user.email || true)"
+  git for-each-ref --sort=-committerdate refs/remotes/origin \
+    --format='%(committerdate:unix)|%(refname:lstrip=3)|%(authoremail:trim)|%(authorname)|%(committerdate:short)|%(subject)' \
+    | awk -F'|' -v c="$(date -d "$team_days days ago" +%s)" -v me="$my_email" '$1 >= c && $2 != "HEAD" && $2 != "main" && $2 !~ /^release\// && $3 != me' \
+    | while IFS='|' read -r _ b _ who when subj; do
+        grep -qxF "$b" <<<"$pr_heads" && continue
+        echo "$b | $who | $when | $subj"
+      done | head -"$team_max"
   echo
 
   echo "## origin/main since $since"

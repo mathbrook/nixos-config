@@ -3,6 +3,12 @@
   ...
 }:
 let
+  # How far back the "Team" sections (others' PRs, merges, branches) look,
+  # and how many items each may list. Override for one run with
+  # `OXOS_STATUS_TEAM_DAYS=7 OXOS_STATUS_TEAM_MAX=60 oxos-status force`.
+  teamWindowDays = 3;
+  teamMaxItems = 40;
+
   # Daily briefing on mcx-monorepo PRs, branches and Jira, written by Claude
   # from facts the script gathers. Reports land in ~/.local/state/oxos-status.
   oxosStatus = pkgs.writeShellApplication {
@@ -22,7 +28,11 @@ let
       gnused
     ];
     runtimeEnv.OXOS_STATUS_PROMPT = ./oxos-status/prompt.md;
-    text = builtins.readFile ./oxos-status/oxos-status.sh;
+    text = ''
+      : "''${OXOS_STATUS_TEAM_DAYS:=${toString teamWindowDays}}"
+      : "''${OXOS_STATUS_TEAM_MAX:=${toString teamMaxItems}}"
+    ''
+    + builtins.readFile ./oxos-status/oxos-status.sh;
   };
 in
 {

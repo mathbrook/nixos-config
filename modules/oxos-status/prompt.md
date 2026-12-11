@@ -31,8 +31,15 @@ Then these sections, each short, skipping any that would be empty:
    these need pushing, and note that each push of an mc2-firmware branch starts a CircleCI PR
    pipeline. Treat `backup/*`, `split/*` and `pr-*` branches as likely leftovers: list them
    on one line as cleanup candidates, but name any that hold commits found nowhere else.
-5. **Stale**: open PRs or branches untouched for 14+ days, in one or two lines.
-6. **Jira**: his open tickets, one line each, highlighting any whose linked PR merged
+5. **Team**: what everyone else is doing, from the "Team:" sections of the data (they cover only
+   the window named in their headings). Group open PRs by area (firmware, Jetson C++ services,
+   ODA/Flutter, capture-presenter/Java, infrastructure/CI). Put first anything that touches
+   mc2-firmware/mc3-firmware (marked FW), `.circleci`, or files his own branches change, since
+   those can conflict with his stacks. One line per PR: number, author, state (draft, review, CI),
+   gist. Then one line listing notable merges, and one line on active branches with no PR yet.
+   If a list hit its item cap, say so.
+6. **Stale**: open PRs or branches untouched for 14+ days, in one or two lines.
+7. **Jira**: his open tickets, one line each, highlighting any whose linked PR merged
    (candidate to move on) or that have no matching branch/PR.
 
 Rules: be terse, use PR numbers and branch names exactly as in the data, and don't invent
